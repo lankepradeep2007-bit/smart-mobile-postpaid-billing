@@ -6,110 +6,75 @@ from io import BytesIO
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
-# =====================================
-# PAGE CONFIGURATION
-# =====================================
-
 st.set_page_config(
     page_title="LANKE PRADEEP SMART BILLING",
     page_icon="📱",
-    layout="wide",
-    initial_sidebar_state="expanded"
+    layout="wide"
 )
 
-# =====================================
-# PREMIUM BLACK AND GOLD DESIGN
-# =====================================
+# ---------------- STYLE ----------------
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Poppins:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Poppins:wght@400;500;600;700&display=swap');
 
 .stApp {
-    background: linear-gradient(135deg,#080808,#151515,#202020);
+    background: linear-gradient(135deg,#080808,#171717);
     color: white;
-    font-family: 'Poppins', sans-serif;
+    font-family: Poppins,sans-serif;
 }
 
 h1,h2,h3 {
-    font-family: 'Cinzel', serif !important;
+    font-family: Cinzel,serif !important;
     color: #D4AF37 !important;
-}
-
-p,label,span {
-    color: #EEEEEE;
 }
 
 [data-testid="stMetric"] {
     background: #202020;
-    padding: 20px;
     border: 1px solid #B99745;
-    border-radius: 15px;
-}
-
-[data-testid="stMetricValue"] {
-    color: #D4AF37;
+    padding: 15px;
+    border-radius: 14px;
 }
 
 .stButton button, .stDownloadButton button {
     background: linear-gradient(90deg,#B99745,#F5D77A);
-    color: #111111;
-    font-weight: 700;
+    color: black;
     border: none;
     border-radius: 10px;
+    font-weight: bold;
+    min-height: 48px;
     width: 100%;
 }
 
-section[data-testid="stSidebar"] {
-    background: #111111;
+[data-testid="stSidebar"] {
+    display: none;
 }
-
-div[data-baseweb="input"] input {
-    color: white;
-}
-
 </style>
 """, unsafe_allow_html=True)
 
-# =====================================
-# SESSION STORAGE
-# =====================================
+# ---------------- STORAGE ----------------
 
-if "customers" not in st.session_state:
-    st.session_state.customers = []
+for key in ["customers", "usage", "bills", "payments"]:
+    if key not in st.session_state:
+        st.session_state[key] = []
 
-if "usage" not in st.session_state:
-    st.session_state.usage = []
+if "section" not in st.session_state:
+    st.session_state.section = "Home"
 
-if "bills" not in st.session_state:
-    st.session_state.bills = []
+# ---------------- BILL RATES ----------------
 
-# =====================================
-# BILLING RATES
-# DEMONSTRATION RATES ONLY
-# =====================================
-
-BASE_PLAN = 99.00
-DATA_RATE = 10.00
+BASE_PLAN = 99
+DATA_RATE = 10
 CALL_RATE = 0.50
 SMS_RATE = 0.20
 TAX_RATE = 0.18
 
 def calculate_bill(data, calls, sms):
-
     data_charge = data * DATA_RATE
     call_charge = calls * CALL_RATE
     sms_charge = sms * SMS_RATE
-
-    subtotal = (
-        BASE_PLAN
-        + data_charge
-        + call_charge
-        + sms_charge
-    )
-
+    subtotal = BASE_PLAN + data_charge + call_charge + sms_charge
     tax = subtotal * TAX_RATE
-    total = subtotal + tax
 
     return {
         "Base Plan": BASE_PLAN,
@@ -118,156 +83,114 @@ def calculate_bill(data, calls, sms):
         "SMS Charges": sms_charge,
         "Subtotal": subtotal,
         "Tax": tax,
-        "Total": total
+        "Total": subtotal + tax
     }
 
-# =====================================
-# HEADER
-# =====================================
+def go(section):
+    st.session_state.section = section
 
-st.markdown(
-    "<h1 style='text-align:center'>LANKE PRADEEP</h1>",
-    unsafe_allow_html=True
-)
+# ---------------- HEADER ----------------
 
-st.markdown(
-    "<h3 style='text-align:center'>SMART MOBILE BILLING SYSTEM</h3>",
-    unsafe_allow_html=True
-)
-
-st.markdown(
-    "<p style='text-align:center;color:#D4AF37'>"
-    "USE FIRST • PAY MONTHLY • SMART BILLING"
-    "</p>",
-    unsafe_allow_html=True
-)
+st.markdown("""
+<h1 style="text-align:center">LANKE PRADEEP</h1>
+<h3 style="text-align:center">SMART MOBILE BILLING</h3>
+<p style="text-align:center;color:#D4AF37">
+USE FIRST • PAY MONTHLY • SMART BILLING
+</p>
+""", unsafe_allow_html=True)
 
 st.divider()
 
-# =====================================
-# SIDEBAR
-# =====================================
+# ---------------- HOME ----------------
 
-st.sidebar.markdown("# 📱 SMART BILLING")
+if st.session_state.section == "Home":
 
-page = st.sidebar.radio(
-    "MAIN MENU",
-    [
-        "Dashboard",
-        "Customer Registration",
-        "Record Usage",
-        "Usage History",
-        "Generate Bill",
-        "Bill History",
-        "About Project"
-    ]
-)
+    st.subheader("🏠 Welcome to Home")
 
-st.sidebar.divider()
-
-st.sidebar.caption(
-    "Created by LANKE PRADEEP"
-)
-
-# =====================================
-# DASHBOARD
-# =====================================
-
-if page == "Dashboard":
-
-    st.header("📊 Dashboard")
-
-    customers = st.session_state.customers
     usage = st.session_state.usage
+    customers = st.session_state.customers
 
-    total_customers = len(customers)
+    df = pd.DataFrame(usage) if usage else pd.DataFrame()
 
-    if usage:
-        df = pd.DataFrame(usage)
-        total_data = df["Data GB"].sum()
-        total_calls = df["Call Minutes"].sum()
-        total_sms = df["SMS"].sum()
-    else:
-        total_data = 0
-        total_calls = 0
-        total_sms = 0
+    data = df["Data GB"].sum() if not df.empty else 0
+    calls = df["Call Minutes"].sum() if not df.empty else 0
 
-    c1, c2 = st.columns(2)
+    a, b = st.columns(2)
+    a.metric("CUSTOMERS", len(customers))
+    b.metric("DATA USED", f"{data:.2f} GB")
 
-    c1.metric("TOTAL CUSTOMERS", total_customers)
-    c2.metric("TOTAL DATA USED", f"{total_data:.2f} GB")
-
-    c3, c4 = st.columns(2)
-
-    c3.metric("CALL MINUTES", f"{total_calls:.0f}")
-    c4.metric("TOTAL SMS", int(total_sms))
+    c, d = st.columns(2)
+    c.metric("CALL MINUTES", f"{calls:.0f}")
+    d.metric("BILLS", len(st.session_state.bills))
 
     st.divider()
+    st.subheader("ALL SERVICES")
 
-    st.subheader("Monthly Usage Overview")
+    # Two-column mobile-friendly service cards
 
-    st.write("Mobile Data")
-    st.progress(min(total_data / 30, 1.0))
+    services = [
+        ("👤", "Customer Registration"),
+        ("📶", "Data Usage"),
+        ("📞", "Call Usage"),
+        ("🧾", "Generate Bill"),
+        ("📋", "Usage History"),
+        ("💳", "Payments"),
+        ("📚", "Bill History"),
+        ("ℹ️", "About Project")
+    ]
 
-    st.write("Call Usage")
-    st.progress(min(total_calls / 1000, 1.0))
+    for i in range(0, len(services), 2):
+        left, right = st.columns(2)
 
-    st.info(
-        "This dashboard currently uses demonstration and "
-        "manually entered usage records."
-    )
+        for col, item in zip(
+            [left, right],
+            services[i:i+2]
+        ):
+            with col:
+                if st.button(
+                    f"{item[0]} {item[1]}",
+                    key=item[1],
+                    use_container_width=True
+                ):
+                    if item[1] == "Data Usage":
+                        go("Record Usage")
+                    elif item[1] == "Call Usage":
+                        go("Record Usage")
+                    else:
+                        go(item[1])
 
-# =====================================
-# CUSTOMER REGISTRATION
-# =====================================
+    st.divider()
+    st.info("Automatic Android tracking will be integrated in a future version.")
 
-elif page == "Customer Registration":
+# ---------------- CUSTOMER ----------------
 
-    st.header("👤 Customer Registration")
+elif st.session_state.section == "Customer Registration":
+
+    st.subheader("👤 Customer Registration")
 
     with st.form("customer_form"):
 
         name = st.text_input("Customer Name")
-
-        mobile = st.text_input(
-            "Mobile Number",
-            max_chars=10
-        )
-
-        email = st.text_input("Email Address")
-
+        mobile = st.text_input("Mobile Number", max_chars=10)
+        email = st.text_input("Email")
         address = st.text_area("Address")
 
         plan = st.selectbox(
-            "Select Postpaid Plan",
-            [
-                "Basic - ₹99",
-                "Silver - ₹199",
-                "Gold - ₹399",
-                "Premium - ₹599"
-            ]
+            "Plan",
+            ["Basic - ₹99", "Silver - ₹199",
+             "Gold - ₹399", "Premium - ₹599"]
         )
 
-        submit = st.form_submit_button(
-            "REGISTER CUSTOMER"
-        )
+        submit = st.form_submit_button("REGISTER CUSTOMER")
 
         if submit:
-
             if not name.strip():
                 st.error("Enter customer name.")
-
             elif len(mobile) != 10 or not mobile.isdigit():
-                st.error("Enter a valid 10-digit mobile number.")
-
-            elif any(
-                c["Mobile"] == mobile
-                for c in st.session_state.customers
-            ):
-                st.error("Mobile number already registered.")
-
+                st.error("Enter valid mobile number.")
+            elif any(x["Mobile"] == mobile for x in st.session_state.customers):
+                st.error("Mobile already registered.")
             else:
-
                 st.session_state.customers.append({
                     "Name": name,
                     "Mobile": mobile,
@@ -275,93 +198,44 @@ elif page == "Customer Registration":
                     "Address": address,
                     "Plan": plan
                 })
-
-                st.success("Customer registered successfully!")
+                st.success("Customer registered!")
                 st.rerun()
 
-    if st.session_state.customers:
+# ---------------- USAGE ----------------
 
-        st.subheader("Registered Customers")
+elif st.session_state.section in ["Record Usage", "Data Usage", "Call Usage"]:
 
-        st.dataframe(
-            pd.DataFrame(st.session_state.customers),
-            use_container_width=True
-        )
-
-# =====================================
-# RECORD USAGE
-# =====================================
-
-elif page == "Record Usage":
-
-    st.header("📶 Record Mobile Usage")
+    st.subheader("📶 Mobile Usage Recording")
 
     if not st.session_state.customers:
-
         st.warning("Register a customer first.")
-
     else:
-
-        customers = st.session_state.customers
-
         options = {
-            f"{c['Name']} - {c['Mobile']}": c
-            for c in customers
+            f"{x['Name']} - {x['Mobile']}": x
+            for x in st.session_state.customers
         }
 
         with st.form("usage_form"):
 
-            selected = st.selectbox(
-                "Select Customer",
-                list(options.keys())
-            )
-
+            selected = st.selectbox("Customer", list(options.keys()))
             customer = options[selected]
 
-            usage_date = st.date_input(
-                "Usage Date",
-                value=date.today()
-            )
-
-            st.subheader("Mobile Data")
+            usage_date = st.date_input("Usage Date", date.today())
 
             data = st.number_input(
-                "Data Used (GB)",
-                min_value=0.0,
-                max_value=1000.0,
-                value=0.0,
-                step=0.1
+                "Data Used (GB)", min_value=0.0, step=0.1
             )
-
-            st.subheader("Phone Calls")
 
             calls = st.number_input(
-                "Call Duration (Minutes)",
-                min_value=0,
-                max_value=100000,
-                value=0
+                "Call Duration (Minutes)", min_value=0
             )
 
-            st.subheader("SMS")
+            sms = st.number_input("SMS Used", min_value=0)
 
-            sms = st.number_input(
-                "SMS Used",
-                min_value=0,
-                max_value=100000,
-                value=0
-            )
-
-            submit = st.form_submit_button(
-                "SAVE USAGE"
-            )
-
-            if submit:
-
+            if st.form_submit_button("SAVE USAGE"):
                 if data == 0 and calls == 0 and sms == 0:
-                    st.error("Enter at least one usage value.")
-
+                    st.error("Enter usage.")
                 else:
-
                     st.session_state.usage.append({
                         "Name": customer["Name"],
                         "Mobile": customer["Mobile"],
@@ -370,73 +244,30 @@ elif page == "Record Usage":
                         "Call Minutes": calls,
                         "SMS": sms
                     })
-
-                    st.success("Usage recorded successfully!")
+                    st.success("Usage saved!")
                     st.rerun()
 
-# =====================================
-# USAGE HISTORY
-# =====================================
+# ---------------- GENERATE BILL ----------------
 
-elif page == "Usage History":
+elif st.session_state.section == "Generate Bill":
 
-    st.header("📋 Usage History")
-
-    if st.session_state.usage:
-
-        df = pd.DataFrame(st.session_state.usage)
-
-        st.dataframe(
-            df,
-            use_container_width=True
-        )
-
-        csv = df.to_csv(index=False).encode("utf-8")
-
-        st.download_button(
-            "DOWNLOAD USAGE CSV",
-            csv,
-            "mobile_usage.csv",
-            "text/csv"
-        )
-
-    else:
-
-        st.info("No usage records available.")
-
-# =====================================
-# GENERATE BILL
-# =====================================
-
-elif page == "Generate Bill":
-
-    st.header("🧾 Generate Monthly Bill")
+    st.subheader("🧾 Monthly Bill")
 
     if not st.session_state.usage:
-
-        st.warning("Record customer usage first.")
-
+        st.warning("Record usage first.")
     else:
-
         df = pd.DataFrame(st.session_state.usage)
 
-        mobiles = sorted(df["Mobile"].unique())
-
         mobile = st.selectbox(
-            "Select Customer",
-            mobiles
+            "Select Mobile",
+            sorted(df["Mobile"].unique())
         )
 
         customer_df = df[df["Mobile"] == mobile]
 
-        months = sorted(
-            customer_df["Date"].str[:7].unique(),
-            reverse=True
-        )
-
         month = st.selectbox(
-            "Select Billing Month",
-            months
+            "Billing Month",
+            sorted(customer_df["Date"].str[:7].unique(), reverse=True)
         )
 
         monthly = customer_df[
@@ -446,172 +277,141 @@ elif page == "Generate Bill":
         data = monthly["Data GB"].sum()
         calls = monthly["Call Minutes"].sum()
         sms = monthly["SMS"].sum()
-
-        customer = monthly.iloc[0]["Name"]
+        name = monthly.iloc[0]["Name"]
 
         bill = calculate_bill(data, calls, sms)
 
-        st.divider()
-
-        st.markdown("### LANKE PRADEEP SMART BILLING")
-
-        st.write("Customer:", customer)
+        st.write("Customer:", name)
         st.write("Mobile:", mobile)
-        st.write("Month:", month)
+        st.write("Billing Month:", month)
 
-        st.divider()
+        for k, v in bill.items():
+            st.write(f"**{k}: ₹{v:.2f}**")
 
-        st.write(f"Data Used: {data:.2f} GB")
-        st.write(f"Call Duration: {calls:.0f} minutes")
-        st.write(f"SMS Used: {sms}")
-
-        st.divider()
-
-        for name, amount in bill.items():
-
-            st.write(
-                f"**{name}: ₹{amount:.2f}**"
-            )
-
-        st.metric(
-            "TOTAL BILL AMOUNT",
-            f"₹{bill['Total']:.2f}"
-        )
-
-        # PDF GENERATION
+        st.metric("TOTAL BILL", f"₹{bill['Total']:.2f}")
 
         buffer = BytesIO()
-
-        pdf = canvas.Canvas(
-            buffer,
-            pagesize=A4
-        )
+        pdf = canvas.Canvas(buffer, pagesize=A4)
 
         pdf.setFont("Helvetica-Bold", 20)
-
-        pdf.drawString(
-            50, 790,
-            "LANKE PRADEEP SMART BILL"
-        )
+        pdf.drawString(50, 790, "LANKE PRADEEP SMART BILL")
 
         pdf.setFont("Helvetica", 12)
-
-        pdf.drawString(50, 750, f"Customer: {customer}")
+        pdf.drawString(50, 750, f"Customer: {name}")
         pdf.drawString(50, 730, f"Mobile: {mobile}")
-        pdf.drawString(50, 710, f"Billing Month: {month}")
+        pdf.drawString(50, 710, f"Month: {month}")
 
-        pdf.drawString(50, 670, f"Data: {data:.2f} GB")
-        pdf.drawString(50, 650, f"Calls: {calls:.0f} Minutes")
-        pdf.drawString(50, 630, f"SMS: {sms}")
-
-        y = 580
-
-        for name, amount in bill.items():
-
-            pdf.drawString(50, y, name)
-
-            pdf.drawRightString(
-                500,
-                y,
-                f"Rs. {amount:.2f}"
-            )
-
+        y = 660
+        for k, v in bill.items():
+            pdf.drawString(50, y, k)
+            pdf.drawRightString(500, y, f"Rs. {v:.2f}")
             y -= 25
 
-        pdf.setFont("Helvetica-Bold", 16)
-
-        pdf.drawString(
-            50,
-            y - 20,
-            f"TOTAL: Rs. {bill['Total']:.2f}"
-        )
-
-        pdf.setFont("Helvetica", 9)
-
-        pdf.drawString(
-            50, 60,
-            "Educational billing demonstration."
-        )
-
-        pdf.drawString(
-            50, 45,
-            "Not an actual telecom operator invoice."
-        )
-
         pdf.save()
-
         buffer.seek(0)
 
         st.download_button(
             "📥 DOWNLOAD PDF BILL",
-            data=buffer,
-            file_name=f"bill_{mobile}_{month}.pdf",
-            mime="application/pdf"
+            buffer,
+            f"bill_{mobile}_{month}.pdf",
+            "application/pdf"
         )
 
-# =====================================
-# BILL HISTORY
-# =====================================
+        if st.button("SAVE BILL RECORD"):
+            if not any(
+                x["Mobile"] == mobile and x["Month"] == month
+                for x in st.session_state.bills
+            ):
+                st.session_state.bills.append({
+                    "Name": name,
+                    "Mobile": mobile,
+                    "Month": month,
+                    "Amount": bill["Total"],
+                    "Status": "Unpaid"
+                })
+                st.success("Bill record saved.")
+            else:
+                st.warning("Bill already saved.")
 
-elif page == "Bill History":
+# ---------------- USAGE HISTORY ----------------
 
-    st.header("📚 Bill History")
+elif st.session_state.section == "Usage History":
+
+    st.subheader("📋 Usage History")
+
+    if st.session_state.usage:
+        st.dataframe(
+            pd.DataFrame(st.session_state.usage),
+            use_container_width=True
+        )
+    else:
+        st.info("No usage records.")
+
+# ---------------- BILL HISTORY ----------------
+
+elif st.session_state.section == "Bill History":
+
+    st.subheader("📚 Bill History")
 
     if st.session_state.bills:
-
         st.dataframe(
             pd.DataFrame(st.session_state.bills),
             use_container_width=True
         )
-
     else:
+        st.info("No saved bills.")
 
-        st.info(
-            "Generated bill history will be added "
-            "with permanent database integration."
-        )
+# ---------------- PAYMENTS ----------------
 
-# =====================================
-# ABOUT
-# =====================================
+elif st.session_state.section == "Payments":
 
-elif page == "About Project":
+    st.subheader("💳 Payment Management")
 
-    st.header("About Our Project")
+    if not st.session_state.bills:
+        st.info("No bills available.")
+    else:
+        for i, bill in enumerate(st.session_state.bills):
+            st.write(
+                f"{bill['Name']} | {bill['Month']} | "
+                f"₹{bill['Amount']:.2f} | {bill['Status']}"
+            )
 
-    st.markdown("""
-    ### LANKE PRADEEP SMART MOBILE BILLING SYSTEM
+            if bill["Status"] == "Unpaid":
+                if st.button("MARK AS PAID", key=f"pay_{i}"):
+                    st.session_state.bills[i]["Status"] = "Paid"
+                    st.rerun()
 
-    This project is designed to demonstrate a
-    monthly postpaid mobile billing application.
+# ---------------- ABOUT ----------------
 
-    **Main Features**
+elif st.session_state.section == "About Project":
 
-    - Customer Registration
-    - Mobile Data Usage
-    - Phone Call Usage
-    - SMS Usage
-    - Monthly Bill Calculation
-    - PDF Invoice Generation
-    - Usage History
+    st.subheader("ℹ️ About Project")
 
-    **Future Features**
+    st.write("""
+    LANKE PRADEEP SMART MOBILE BILLING SYSTEM
 
-    - Android Automatic Usage Tracking
-    - Supabase Database
-    - Secure Customer Login
-    - Automatic Monthly Billing
-    - Online Payment Integration
+    Features:
+    - Customer registration
+    - Mobile data usage
+    - Phone call usage
+    - Monthly bill calculation
+    - PDF invoice
+    - Payment management
 
+    Created using Python and Streamlit.
     """)
 
-    st.success("Developed using Python and Streamlit.")
+# ---------------- BOTTOM NAVIGATION ----------------
 
 st.divider()
 
 st.markdown(
     "<p style='text-align:center;color:#D4AF37'>"
-    "CREATED BY LANKE PRADEEP | SMART BILLING PROJECT"
+    "LANKE PRADEEP | SMART MOBILE BILLING"
     "</p>",
     unsafe_allow_html=True
 )
+
+if st.button("🏠 HOME", use_container_width=True):
+    go("Home")
+    st.rerun()
